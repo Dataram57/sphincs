@@ -35,7 +35,7 @@ import {
     slh_dsa_shake_192f,
     slh_dsa_shake_256s,
     slh_dsa_shake_256f
-} from "../../src/index.js";
+} from "../../../src/index.js";
 
 import { testScheme } from "../common.js";
 

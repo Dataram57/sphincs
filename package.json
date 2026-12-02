@@ -14,8 +14,9 @@
     "scripts": {
         "build": "tsc",
         "prepublishOnly": "npm run build",
-        "test_compatibility/@noble/post-quantum": "tsx ./test/noble/index.ts",
-        "test_compatibility/sphincsplus": "tsx ./test/sphincsplus/index.ts",
+        "test-compatibility/@noble/post-quantum": "tsx ./test/compatibility/noble/index.ts",
+        "test-compatibility/sphincsplus": "tsx ./test/compatibility/sphincsplus/index.ts",
+        "test-integrity": "echo nop",
         "benchmark": "tsx ./benchmark/index.ts"
     },
     "repository": {
