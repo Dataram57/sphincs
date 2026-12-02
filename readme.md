@@ -79,19 +79,35 @@ The following functionality is currently not supported:
 
 ## Testing compatibility
 
-### `@noble/post-quantum` from [`npm`](https://www.npmjs.com/package/@noble/post-quantum)
+### `@noble/post-quantum` from [npm](https://www.npmjs.com/package/@noble/post-quantum)
+
+Run:
 
 ```sh
-npm run test_compatibility/@noble/post-quantum
+npm run test-compatibility/@noble/post-quantum
 ```
 
-### `sphincsplus` from [`sphincs@github`](https://github.com/sphincs/sphincsplus)
+### `sphincsplus` from [GitHub](https://github.com/sphincs/sphincsplus)
 
-Follow instruction from associated [README.MD](./test/sphincsplus/README.MD) first, and run:
+Follow the instructions in the associated [README.md](./test/compatibility/sphincsplus/README.MD) first, then run:
 
 ```sh
-npm run test_compatibility/sphincsplus
+npm run test-compatibility/sphincsplus
 ```
+
+## Testing integrity
+
+### [NIST ACVP project](https://github.com/usnistgov/ACVP-Server) - reference test vectors
+
+Follow the instructions in the associated [README.md](./test/integrity/README.MD) first, then run:
+
+Run:
+
+```sh
+npm run test-integrity
+```
+
+**Note:** These tests provide evidence of functional correctness and integrity verification. They do not constitute formal NIST cryptographic validation or FIPS 140 certification.
 
 ## Presentation
 

@@ -16,7 +16,7 @@
         "prepublishOnly": "npm run build",
         "test-compatibility/@noble/post-quantum": "tsx ./test/compatibility/noble/index.ts",
         "test-compatibility/sphincsplus": "tsx ./test/compatibility/sphincsplus/index.ts",
-        "test-integrity": "echo nop",
+        "test-integrity": "tsx ./test/integrity/index.ts",
         "benchmark": "tsx ./benchmark/index.ts"
     },
     "repository": {

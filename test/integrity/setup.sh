@@ -26,3 +26,10 @@ curl -L \
 curl -L \
   https://raw.githubusercontent.com/usnistgov/ACVP-Server/refs/heads/master/gen-val/json-files/SLH-DSA-sigVer-FIPS205/expectedResults.json \
   -o verify_result.json
+
+
+
+#print checksums
+sha256sum keygen_prompt.json keygen_result.json sign_prompt.json sign_result.json verify_prompt.json verify_result.json
+
+

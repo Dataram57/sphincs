@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
-
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 import {
     // SHA-2
     slh_dsa_sha2_128s,
@@ -18,8 +19,13 @@ import {
     slh_dsa_shake_256f
 } from "../../src/index.js";
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 async function loadJSON<T>(filename: string): Promise<T> {
-    const content = await readFile(filename, "utf8");
+    const content = await readFile(
+        path.join(__dirname, filename),
+        "utf8"
+    );
     return JSON.parse(content) as T;
 }
 
@@ -60,52 +66,87 @@ function bytesToHex(bytes: Uint8Array): string {
     return Buffer.from(bytes).toString("hex").toUpperCase();
 }
 
+let skipCount : number = 0;
+let errorCount : number = 0;
+let testCount : number = 0;
 
-(async () => {
+function ResetCounter(){
+    testCount = skipCount = errorCount = 0;
+}
 
-    let i, f : number;
-    
-    let source_prompt = (await loadJSON<any>("./keygen_prompt.json"))["testGroups"];
-    let source_result = (await loadJSON<any>("./keygen_result.json"))["testGroups"];
-    
-    /*
-    
-    for(f = 0; f < source_prompt.length as unknown as Number; f++){
-        const prompts = source_prompt[f];
-        const results = source_result[f];
-        const sphincsName = prompts.parameterSet as string;
-        const sphincs = getSphincs(sphincsName);
+function RegisterSkipTest(name : string){
+    console.log("⚠️ Skip:", name)
+    skipCount++;
+    testCount++;
+}
 
-        for(i = 0; i < prompts.tests.length as unknown as Number; i++){
-            const input : { skSeed : string, skPrf : string, pkSeed : string} = prompts.tests[i];
-            const expectedOutput : {sk : string, pk : string} = results.tests[i];
-
-            const result = sphincs.keygen(hexToBytes(input.skSeed), hexToBytes(input.skPrf), hexToBytes(input.pkSeed));
-
-            const isOk = (bytesToHex(result.publicKey) == expectedOutput.pk) && (bytesToHex(result.secretKey) == expectedOutput.sk)
-        }
-
-        console.log(sphincsName);
+function RegisterTest(name : string, isOk : boolean){
+    testCount++;
+    if(!isOk){
+        errorCount++;
+        console.log("❗ Error:", name);
     }
-    */
+}
 
-    source_prompt = (await loadJSON<any>("./sign_prompt.json"))["testGroups"];
-    source_result = (await loadJSON<any>("./sign_result.json"))["testGroups"];
+function PrintTestingSummaryReset(){
+    console.log("");
+    console.log("----------------------------------------------------------------");
+    console.log("Skipped:\t", skipCount, "\t" + Math.ceil((skipCount / testCount) * 100).toString() + "%");
+    console.log("Errors:\t", errorCount, "\t" + Math.ceil((errorCount / testCount) * 100).toString() + "%", (errorCount == 0) ? "✅" : "❌");
+    console.log("Total:\t", testCount);
+    ResetCounter();
+}
 
-    for(f = 0; f < source_prompt.length as unknown as Number; f++){
+const BREAK = "================================================================";
+let i : number, f : number;
+
+
+async function testKeygen(){
+    //keygen
+    console.log(BREAK);
+    console.log("                            KEYGEN");
+    console.log("");
+    const source_prompt = (await loadJSON<any>("./keygen_prompt.json"))["testGroups"];
+    const source_result = (await loadJSON<any>("./keygen_result.json"))["testGroups"];
+    for(f = 0; f < source_prompt.length as unknown as number; f++){
         const prompts = source_prompt[f];
         const results = source_result[f];
         const sphincsName = prompts.parameterSet as string;
         const sphincs = getSphincs(sphincsName);
+        console.log(`Testing group: ${f} / ${source_prompt.length} - ${sphincsName}`);
+        for(i = 0; i < prompts.tests.length as unknown as number; i++){
+            const input : { skSeed : string, skPrf : string, pkSeed : string, tcId : number} = prompts.tests[i];
+            const expectedOutput : {sk : string, pk : string} = results.tests[i];
+            const result = sphincs.keygen(hexToBytes(input.skSeed), hexToBytes(input.skPrf), hexToBytes(input.pkSeed));
+            const isOk = (bytesToHex(result.publicKey) == expectedOutput.pk) && (bytesToHex(result.secretKey) == expectedOutput.sk)
+            RegisterTest(`${sphincsName} - ${input.tcId}`, isOk);
+        }
+    }
+    PrintTestingSummaryReset();
+}
 
+async function testSign(){
+    //sign
+    console.log(BREAK);
+    console.log("                             SIGN");
+    console.log("");
+    const source_prompt = (await loadJSON<any>("./sign_prompt.json"))["testGroups"];
+    const source_result = (await loadJSON<any>("./sign_result.json"))["testGroups"];
+    for(f = 0; f < source_prompt.length as unknown as number; f++){
+        const prompts = source_prompt[f];
+        const results = source_result[f];
+        const sphincsName = prompts.parameterSet as string;
+        const sphincs = getSphincs(sphincsName);
         const isInternal : boolean = prompts.signatureInterface == "internal";
-
-        for(i = 0; i < prompts.tests.length as unknown as Number; i++){
+        console.log(`Testing group: ${f} / ${source_prompt.length} - ${sphincsName} - ${prompts.signatureInterface}`);
+        for(i = 0; i < prompts.tests.length as unknown as number; i++){
             const input : { sk : string, message : string, context : string, hashAlg : string, tcId : number, additionalRandomness : string } = prompts.tests[i];
             const expectedOutput : string = results.tests[i].signature;
 
-            if(input.hashAlg)
+            if(input.hashAlg){
+                RegisterSkipTest(`${sphincsName} - ${input.tcId}`);
                 continue;
+            }
             
             const result = sphincs.sign(
                 hexToBytes(input.message),
@@ -117,33 +158,33 @@ function bytesToHex(bytes: Uint8Array): string {
             );
 
             const isOk = bytesToHex(result) == expectedOutput;
-            if(!isOk)
-                console.log("error at", input.tcId);
+            RegisterTest(`${sphincsName} - ${input.tcId}`, isOk);
         }
-
-        console.log(sphincsName);
     }
+    PrintTestingSummaryReset();
+}
 
-    source_prompt = (await loadJSON<any>("./verify_prompt.json"))["testGroups"];
-    source_result = (await loadJSON<any>("./verify_result.json"))["testGroups"];
-
-    /*
+async function testVerify(){
+    //verify
+    console.log(BREAK);
+    console.log("                            VERIFY");
+    console.log("");
+    const source_prompt = (await loadJSON<any>("./verify_prompt.json"))["testGroups"];
+    const source_result = (await loadJSON<any>("./verify_result.json"))["testGroups"];
     for(f = 0; f < source_prompt.length as unknown as Number; f++){
         const prompts = source_prompt[f];
         const results = source_result[f];
         const sphincsName = prompts.parameterSet as string;
         const sphincs = getSphincs(sphincsName);
-
         const isInternal : boolean = prompts.signatureInterface == "internal";
-
-        for(i = 0; i < prompts.tests.length as unknown as Number; i++){
+        console.log(`Testing group: ${f} / ${source_prompt.length} - ${sphincsName} - ${prompts.signatureInterface}`);
+        for(i = 0; i < prompts.tests.length as unknown as number; i++){
             const input : { pk : string, message : string, context : string, signature : string, tcId : number, hashAlg : string} = prompts.tests[i];
             const expectedOutput : boolean = results.tests[i].testPassed;
-            
-            if(input.hashAlg)
+            if(input.hashAlg){
+                RegisterSkipTest(`${sphincsName} - ${input.tcId}`);
                 continue;
-
-            
+            }
             const result = sphincs.verify(
                 hexToBytes(input.message),
                 hexToBytes(input.pk),
@@ -151,14 +192,19 @@ function bytesToHex(bytes: Uint8Array): string {
                 input.context ? hexToBytes(input.context) : undefined,
                 isInternal
             );
-
             const isOk = result == expectedOutput;
-            if(!isOk)
-                console.log("error at", input.tcId);
+            RegisterTest(`${sphincsName} - ${input.tcId}`, isOk);
         }
-
-        console.log(sphincsName);
     }
-    */
+    PrintTestingSummaryReset();
+}
 
+
+
+(async () => {
+    ResetCounter();
+
+    await testVerify();
+    await testKeygen();
+    await testSign();
 })();
