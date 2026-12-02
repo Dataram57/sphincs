@@ -7,9 +7,7 @@ This package downloads [NIST ACVP project](https://github.com/usnistgov/ACVP-Ser
 ## Requirements
 
 - curl
-- *sha256sum - at the end.*
-
-> **Note:** These tools may also be available through the parent `flake.nix`.
+- *sha256sum - optional*
 
 ## Setup
 
