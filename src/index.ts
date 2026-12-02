@@ -7,9 +7,28 @@ import { SphincsVariant } from "./sphincs.js";
 
 function anonymizeSphincs(sphincs : SphincsVariant){
     return Object.freeze({
-        keygen: () => sphincs.keygen(),
-        sign: (message: Uint8Array, secretKey: Uint8Array) => sphincs.sign(message, secretKey),
-        verify: (message: Uint8Array, publicKey: Uint8Array, signature: Uint8Array) => sphincs.verify(message, publicKey, signature)
+        keygen: (
+            _skSeed? : Uint8Array,
+            _skPrf? : Uint8Array,
+            _pkSeed? : Uint8Array
+        ) => sphincs.keygen(_skSeed, _skPrf, _pkSeed),
+        
+        sign: (
+            message: Uint8Array,
+            secretKey: Uint8Array,
+            _additionalRandomness?: Uint8Array,
+            _context?: Uint8Array,
+            _deterministic?: boolean,
+            _internalHandling?: boolean
+        ) => sphincs.sign(message, secretKey, _additionalRandomness, _context, _deterministic, _internalHandling),
+
+        verify: (
+            message: Uint8Array,
+            publicKey: Uint8Array,
+            signature: Uint8Array,
+            _context?: Uint8Array,
+            _internalHandling?: boolean
+        ) => sphincs.verify(message, publicKey, signature, _context, _internalHandling)
     });
 }
 

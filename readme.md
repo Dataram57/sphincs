@@ -61,6 +61,22 @@ const valid = sphincs.verify(message, publicKey, signature);
 
 console.log("Signature valid:", valid);
 ```
+
+## Features
+
+In addition to the standard `keygen`, `sign`, and `verify` functionality, this implementation supports:
+
+- **Context data:** Optional context strings for `sign` and `verify`, as specified in FIPS 205.
+- **Deterministic signatures:** Optional deterministic signing mode.
+- **Custom randomness:** Optional caller-provided additional randomness for signing.
+- **Internal handling:** Optional internal signing and verification interfaces, which skip external message preprocessing.
+
+## Limitations
+
+The following functionality is currently not supported:
+
+- **Pre-hash mode (HashSLH-DSA):** Message pre-hashing as defined in FIPS 205, Section 10.2.2 (Algorithm 23, `hash_slh_sign`).
+
 ## Testing compatibility
 
 ### `@noble/post-quantum` from [`npm`](https://www.npmjs.com/package/@noble/post-quantum)

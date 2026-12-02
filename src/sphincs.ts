@@ -48,6 +48,17 @@ export class VariantTools{
     HASH_MSG(message: Uint8Array, pkSeed: Uint8Array, pkRoot: Uint8Array, R: Uint8Array) : Uint8Array { return EMPTY; };
 }
 
+function getSignatureSize(vt : VariantTools){
+    const N = vt.N;
+    const K = vt.K;
+    const A = vt.A;
+    const D = vt.D;
+    const H = vt.H;
+    const { LEN } = getWotspParams(vt);
+    return N * (1 + K * (1 + A) + D * (LEN + H / D));
+}
+
+
 export class SphincsVariant{
     
     private vt : VariantTools;
@@ -58,13 +69,13 @@ export class SphincsVariant{
         this.adrsSource = adrsSource;
     }
 
-    keygen(){
+    keygen(_skSeed? : Uint8Array, _skPrf? : Uint8Array, _pkSeed? : Uint8Array){
         const N = this.vt.N;
 
         //essentials
-        const skSeed = randomUint8Array(N);
-        const skPrf = randomUint8Array(N);
-        const pkSeed = randomUint8Array(N);
+        const skSeed = _skSeed ?? randomUint8Array(N);
+        const skPrf = _skPrf ?? randomUint8Array(N);
+        const pkSeed = _pkSeed ?? randomUint8Array(N);
         const pkRoot = reconstructRoot(skSeed, pkSeed, this.vt, this.adrsSource);
 
         //combine
@@ -84,13 +95,21 @@ export class SphincsVariant{
         };
     }
 
-    verify(message : Uint8Array, publicKey : Uint8Array, signature : Uint8Array){
-        //adjust message
-        message = adjustMessage(message);
-        
+    verify(message : Uint8Array, publicKey : Uint8Array, signature : Uint8Array, context? : Uint8Array, internalHandling = false){
+        //check internal handling
+        if(!internalHandling){
+            //adjust message
+            message = adjustMessage(message, context);
+        }
+
         //split publicKey
         const pk = splitPK(publicKey, this.vt);
         
+        //check size
+        const expectedSignatureSize = getSignatureSize(this.vt);
+        if(signature.length != expectedSignatureSize)
+            return false;
+
         //signature reader
         let readerOffset = 0;
         const func_readHash = () => {
@@ -121,22 +140,22 @@ export class SphincsVariant{
         return false;
     }
 
-    sign(message : Uint8Array, secretKey : Uint8Array){
+    sign(message : Uint8Array, secretKey : Uint8Array, additionalRandomness? : Uint8Array, context? : Uint8Array, deterministic = false, internalHandling = false){
         const N = this.vt.N;
-        const K = this.vt.K;
-        const A = this.vt.A;
         const D = this.vt.D;
         const H = this.vt.H;
-        const { LEN } = getWotspParams(this.vt);
 
-        //adjust message
-        message = adjustMessage(message);
+        //check internal handling
+        if(!internalHandling){
+            //adjust message
+            message = adjustMessage(message, context);
+        }
 
         //split secretKey
         const sk = splitSK(secretKey, this.vt);
         
         //signature size
-        const signature = new Uint8Array(N * (1 + K * (1 + A) + D * (LEN + H / D)));
+        const signature = new Uint8Array(getSignatureSize(this.vt));
             
         //writer
         let writerOffset = 0;
@@ -146,8 +165,7 @@ export class SphincsVariant{
         };
 
         //randomizer (uses skPrf)
-        //TODO: Repair this hash
-        const r : Uint8Array = randomUint8Array(N);
+        const r : Uint8Array = additionalRandomness ?? (deterministic ? sk.pkSeed : randomUint8Array(N));
         //const r = new Uint8Array(N);
         const R = this.vt.HASH_PRF_MSG(sk.skPrf, r, message);
         func_write(R);
