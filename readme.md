@@ -101,8 +101,6 @@ npm run test-compatibility/sphincsplus
 
 Follow the instructions in the associated [README.md](./test/integrity/README.MD) first, then run:
 
-Run:
-
 ```sh
 npm run test-integrity
 ```
