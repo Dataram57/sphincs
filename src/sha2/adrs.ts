@@ -25,19 +25,17 @@ export class AdrsCompressed extends ADRS {
         return this.view.getUint32(10, false);
     }
 
-    // WOTS_HASH: chain address
     setChainAddress(idx: number) {
-        this.buf[17] = idx;
+        this.view.setUint32(14, idx, false);
     }
 
-    // WOTS_HASH: hash address (byte 21)
     setHashAddress(idx: number) {
-        this.buf[21] = idx;
+        this.view.setUint32(18, idx, false);
     }
 
     // TREE: node height (same byte as chain)
     setTreeHeight(h: number) {
-        this.buf[17] = h;
+        this.view.setUint32(14, h, false);
     }
 
     // TREE: node index (uint32 BE at offset 18)
