@@ -87,7 +87,8 @@ export function getHyperTreeRoot(
                 treeADRS.setTreeIndex(rootIndex >> 1);
                 //hash
                 //same as return HASH_H(pkSeed, treeADRS, left, right);
-                return vt.HASH_T(pkSeed, treeADRS, [left, right]);
+                //return vt.HASH_T(pkSeed, treeADRS, [left, right]);
+                return vt.HASH_H(pkSeed, treeADRS, left, right);
             },
             //Next Sibling
             (queryIndex : number) => {

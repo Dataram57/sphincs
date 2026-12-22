@@ -60,7 +60,8 @@ export function getSignatureForsRoot(
                     );
 
                     //hash
-                    return vt.HASH_T(pkSeed, forsAdrs, [left, right]);
+                    //return vt.HASH_T(pkSeed, forsAdrs, [left, right]);
+                    return vt.HASH_H(pkSeed, forsAdrs, left, right);
                 },
                 //sibling root
                 (queryIndex: number) => {
@@ -136,7 +137,8 @@ export function signFors(
                 forsAdrs.setTreeHeight(height);
                 forsAdrs.setTreeIndex(rootIndex + (idxOffset >> height));
                 //hash
-                return vt.HASH_T(pkSeed, forsAdrs, [left, right]);
+                //return vt.HASH_T(pkSeed, forsAdrs, [left, right]);
+                return vt.HASH_H(pkSeed, forsAdrs, left, right);
             },
             //Next member
             (queryIndex : number) : Uint8Array  => {

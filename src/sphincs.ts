@@ -211,7 +211,8 @@ export class SphincsVariant{
                     treeADRS.setTreeIndex(index);
                     //hash
                     //same as return HASH_H(pkSeed, treeADRS, left, right);
-                    return this.vt.HASH_T(sk.pkSeed, treeADRS, [left, right]);
+                    //return this.vt.HASH_T(sk.pkSeed, treeADRS, [left, right]);
+                    return this.vt.HASH_H(sk.pkSeed, treeADRS, left, right);
                 },
                 //Next member
                 (queryIndex : number) : Uint8Array => {
