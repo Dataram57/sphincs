@@ -60,7 +60,7 @@ export function generateWotspPkLeaf(
 }
 
 
-export function chainLengths(msg: Uint8Array, vt: VariantTools): number[] {
+function chainLengths(msg: Uint8Array, vt: VariantTools): number[] {
     const W = vt.W;
     const { LOG_W, LEN1, LEN2 } = getWotspParams(vt); 
 

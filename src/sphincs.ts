@@ -1,9 +1,8 @@
-import { ADRS, AdrType } from "./adrs.js";
+import { ADRS } from "./adrs.js";
 import { getSignatureForsRoot, signFors } from "./fors.js";
-import { getHyperTreeRoot, reconstructRoot } from "./hypertree.js";
-import { merkleProof } from "./merkle.js";
+import { getHyperTreeRoot, reconstructRoot, signHypertree } from "./hypertree.js";
 import { adjustMessage, EMPTY, randomUint8Array, splitDigest, splitPK, splitSK } from "./utils.js";
-import { generateWotspPkLeaf, getWotspParams, signWotsp } from "./wotsp.js";
+import { getWotspParams } from "./wotsp.js";
 
 export class VariantTools{
     //SPHINCS params
@@ -123,11 +122,13 @@ export class SphincsVariant{
 
         //digest
         const digest = this.vt.HASH_MSG(message, pk.pkSeed, pk.pkRoot, R);
-        const {md, leafIdx, tree} = splitDigest(digest, this.vt);
+        const {md, leafIdx, treeIdx} = splitDigest(digest, this.vt);
 
-        //compute FORS root
-        const forsRoot = getSignatureForsRoot(func_readHash, pk.pkSeed, md, tree, leafIdx, this.vt, this.adrsSource);
-        const hyperTreeRoot = getHyperTreeRoot(func_readHash, forsRoot, pk.pkSeed, tree, leafIdx, this.vt, this.adrsSource); 
+        //trace to FORS root
+        const forsRoot = getSignatureForsRoot(func_readHash, pk.pkSeed, md, treeIdx, leafIdx, this.vt, this.adrsSource);
+        
+        //trace to final pkRoot
+        const hyperTreeRoot = getHyperTreeRoot(func_readHash, forsRoot, pk.pkSeed, treeIdx, leafIdx, this.vt, this.adrsSource); 
         
         //check roots
         if(hyperTreeRoot.length == pk.pkRoot.length){
@@ -142,8 +143,6 @@ export class SphincsVariant{
 
     sign(message : Uint8Array, secretKey : Uint8Array, additionalRandomness? : Uint8Array, context? : Uint8Array, deterministic = false, internalHandling = false){
         const N = this.vt.N;
-        const D = this.vt.D;
-        const H = this.vt.H;
 
         //check internal handling
         if(!internalHandling){
@@ -170,81 +169,21 @@ export class SphincsVariant{
         const R = this.vt.HASH_PRF_MSG(sk.skPrf, r, message);
         func_write(R);
 
-        //consts
-        const hPrime = H / D;
-
         //digest
         const digest = this.vt.HASH_MSG(message, sk.pkSeed, sk.pkRoot, R);
-        const {md, leafIdx, tree} = splitDigest(digest, this.vt);
+        const {md, leafIdx, treeIdx} = splitDigest(digest, this.vt);
 
         //fors
-        const forsRoot = signFors(func_write, md, tree, leafIdx, sk.skSeed, sk.pkSeed, this.vt, this.adrsSource);
+        const forsRoot = signFors(func_write, md, treeIdx, leafIdx, sk.skSeed, sk.pkSeed, this.vt, this.adrsSource);
 
         //HyperTree
-        let msg = forsRoot;
-        let treeIdx = tree;
-        let leafIdxCur = leafIdx;
-        for (let layer = 0; layer < D; layer++) {
-
-            //addressing
-            const adrs = this.adrsSource.copy();
-            adrs.setLayerAddress(layer);
-            adrs.setTreeAddress(treeIdx);
-            adrs.setTypeAndClear(AdrType.WOTS_HASH);
-            adrs.setKeyPairAddress(leafIdxCur);
-
-            //wots signature
-            signWotsp(func_write, msg, sk.skSeed, sk.pkSeed, adrs, this.vt);
-
-            //Use Leaf of the WOTS+ Public Key to climb to the root with the authentication path
-            const treeADRS = adrs.copy();
-            treeADRS.setTypeAndClear(AdrType.TREE);
-            treeADRS.setTreeHeight(0);
-            treeADRS.setTreeIndex(leafIdxCur);
-
-            //Get merkle proof
-            const proof = merkleProof<Uint8Array>(
-                //hash
-                (left : Uint8Array, right : Uint8Array, height : number, index : number) : Uint8Array => {
-                    //address
-                    treeADRS.setTreeHeight(height);
-                    treeADRS.setTreeIndex(index);
-                    //hash
-                    //same as return HASH_H(pkSeed, treeADRS, left, right);
-                    //return this.vt.HASH_T(sk.pkSeed, treeADRS, [left, right]);
-                    return this.vt.HASH_H(sk.pkSeed, treeADRS, left, right);
-                },
-                //Next member
-                (queryIndex : number) : Uint8Array => {
-                    const leafADRS = treeADRS.copy();
-                    leafADRS.setTypeAndClear(AdrType.WOTS_HASH);
-                    leafADRS.setKeyPairAddress(queryIndex);
-                    return generateWotspPkLeaf(sk.skSeed, sk.pkSeed, leafADRS, this.vt);
-                },
-                //authentication path
-                leafIdxCur,
-                //height
-                hPrime
-            );
-
-            //write authentication path
-            for(const root of proof.authPath)
-                func_write(root);
-
-            //save root for the next round
-            msg = proof.root;
-
-            //switch to the upper tree leaf
-            leafIdxCur = Number(treeIdx & BigInt((1 << hPrime) - 1));
-            //switch to the upper tree
-            treeIdx = treeIdx >> BigInt(hPrime);
-        }
+        const pkRoot = signHypertree(func_write, forsRoot, leafIdx, treeIdx, sk.skSeed, sk.pkSeed, this.vt, this.adrsSource);
 
         //check root
-        let i = msg.length;
+        let i = pkRoot.length;
         while(i--)
-            if(msg[i] != sk.pkRoot[i])
-                throw new Error(`Signature expected trace to {${sk.pkRoot}}, but got {${msg}}`);
+            if(pkRoot[i] != sk.pkRoot[i])
+                throw new Error(`Signature expected trace to {${sk.pkRoot}}, but got {${pkRoot}}`);
 
         //return final signature
         return signature;

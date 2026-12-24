@@ -1,7 +1,7 @@
 import { ADRS, AdrType } from "./adrs.js";
-import { merkleRoot, merkleTrace } from "./merkle.js";
+import { merkleProof, merkleRoot, merkleTrace } from "./merkle.js";
 import { VariantTools } from "./sphincs.js";
-import { generateWotspPkLeaf, traceWotspPkLeaf } from "./wotsp.js";
+import { generateWotspPkLeaf, signWotsp, traceWotspPkLeaf } from "./wotsp.js";
 
 export function reconstructRoot(
     skSeed: Uint8Array,
@@ -113,3 +113,75 @@ export function getHyperTreeRoot(
     return msg;
 }
 
+export function signHypertree(
+    WriteHash: (data: Uint8Array) => void,
+    msg: Uint8Array,
+    leafIdx: number, treeIdx: bigint,
+    skSeed: Uint8Array, pkSeed: Uint8Array,
+    vt: VariantTools,
+    adrsSource: ADRS
+) : Uint8Array {
+    //consts
+    const D = vt.D;
+    const hPrime = vt.H / D;
+
+    //loop through all XMSS trees
+    for (let layer = 0; layer < D; layer++) {
+
+        //addressing
+        const adrs = adrsSource.copy();
+        adrs.setLayerAddress(layer);
+        adrs.setTreeAddress(treeIdx);
+        adrs.setTypeAndClear(AdrType.WOTS_HASH);
+        adrs.setKeyPairAddress(leafIdx);
+
+        //wots signature
+        signWotsp(WriteHash, msg, skSeed, pkSeed, adrs, vt);
+
+        //Use Leaf of the WOTS+ Public Key to climb to the root with the authentication path
+        const treeADRS = adrs.copy();
+        treeADRS.setTypeAndClear(AdrType.TREE);
+        treeADRS.setTreeHeight(0);
+        treeADRS.setTreeIndex(leafIdx);
+
+        //Get merkle proof
+        const proof = merkleProof<Uint8Array>(
+            //hash
+            (left : Uint8Array, right : Uint8Array, height : number, index : number) : Uint8Array => {
+                //address
+                treeADRS.setTreeHeight(height);
+                treeADRS.setTreeIndex(index);
+                //hash
+                //same as return HASH_H(pkSeed, treeADRS, left, right);
+                //return this.vt.HASH_T(sk.pkSeed, treeADRS, [left, right]);
+                return vt.HASH_H(pkSeed, treeADRS, left, right);
+            },
+            //Next member
+            (queryIndex : number) : Uint8Array => {
+                const leafADRS = treeADRS.copy();
+                leafADRS.setTypeAndClear(AdrType.WOTS_HASH);
+                leafADRS.setKeyPairAddress(queryIndex);
+                return generateWotspPkLeaf(skSeed, pkSeed, leafADRS, vt);
+            },
+            //authentication path
+            leafIdx,
+            //height
+            hPrime
+        );
+
+        //write authentication path
+        for(const root of proof.authPath)
+            WriteHash(root);
+
+        //save root for the next round
+        msg = proof.root;
+
+        //switch to the upper tree leaf
+        leafIdx = Number(treeIdx & BigInt((1 << hPrime) - 1));
+        //switch to the upper tree
+        treeIdx = treeIdx >> BigInt(hPrime);
+    }
+
+    //return final supposed pkRoot
+    return msg;
+}

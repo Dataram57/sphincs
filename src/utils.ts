@@ -87,11 +87,11 @@ export function splitDigest(digest : Uint8Array, vt : VariantTools){
     const idxLeafRaw = digest.slice(mdLen + treeLen, mdLen + treeLen + leafLen);
 
     //rest
-    const tree = uint8ArrayToBigInt(idxTreeRaw) & ((1n << BigInt(H - hPrime)) - 1n);
+    const treeIdx = uint8ArrayToBigInt(idxTreeRaw) & ((1n << BigInt(H - hPrime)) - 1n);
     const leafIdx = Number(uint8ArrayToBigInt(idxLeafRaw) & ((1n << BigInt(hPrime)) - 1n));
 
     //return
-    return { md, tree, leafIdx };
+    return { md, treeIdx, leafIdx };
 }
 
 //FIPS 205 - Section 4.4 - Algorithm 4
